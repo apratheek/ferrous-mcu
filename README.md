@@ -17,16 +17,32 @@ You can execute these bootstrapping scripts directly from GitHub without cloning
 
 To initialize a new ESP32-S3 project named `my_esp_project`, run:
 
+* **Bash / Zsh:**
+
 ```bash
 bash <(curl -s https://raw.githubusercontent.com/apratheek/ferrous-mcu/master/esp32s3/bootstrap.sh) my_esp_project
+```
+
+* **Fish:**
+
+```bash
+curl -s https://raw.githubusercontent.com/apratheek/ferrous-mcu/master/esp32s3/bootstrap.sh | bash -s -- my_esp_project
 ```
 
 ### STM32
 
 To initialize a new STM32 project named `my_stm_project`, run:
 
+* **Bash / Zsh:**
+
 ```bash
 bash <(curl -s https://raw.githubusercontent.com/apratheek/ferrous-mcu/master/stm32/bootstrap.sh) my_stm_project
+```
+
+* **Fish:**
+
+```bash
+curl -s https://raw.githubusercontent.com/apratheek/ferrous-mcu/master/stm32/bootstrap.sh | bash -s -- my_stm_project
 ```
 
 ### Local Development & Contribution
