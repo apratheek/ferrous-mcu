@@ -192,6 +192,15 @@ sdkconfig
 /firmware
 EOF
 
+# 10. Create settings.json
+mkdir -p .vscode
+cat << 'EOF' > settings.json
+{
+    "rust-analyzer.cargo.target": "xtensa-esp32s3-espidf",
+    "rust-analyzer.cargo.buildScripts.enable": true
+}
+EOF
+
 echo "---"
 echo "Project $PROJECT_NAME successfully scaffolded!"
 echo "To build and flash immediately, run:"
