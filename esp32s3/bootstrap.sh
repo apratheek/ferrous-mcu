@@ -162,7 +162,7 @@ use esp_idf_svc::eventloop::EspSystemEventLoop;
 // use esp_idf_svc::hal::prelude::*;
 use esp_idf_svc::log::EspLogger;
 use esp_idf_svc::nvs::EspDefaultNvsPartition;
-use log::info;
+use log::{error, info, warn};
 
 // --- LittleFS FFI Definitions ---
 #[repr(C)]
