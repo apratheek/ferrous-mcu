@@ -62,6 +62,9 @@ anyhow = "1.0"
 
 [build-dependencies]
 embuild = "0.33"
+
+[[package.metadata.esp-idf-sys.extra_components]]
+remote_component = { name = "joltwallet/littlefs", version = "*" }
 EOF
 
 # 3. Inject .cargo/config.toml
@@ -116,6 +119,7 @@ CONFIG_PTHREAD_TASK_STACK_SIZE_DEFAULT=4096
 
 # Inform the compiler of the physical 16MB flash size
 CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
 
 # --- OTA and Partition Configuration ---
 CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
@@ -160,6 +164,25 @@ use esp_idf_svc::log::EspLogger;
 use esp_idf_svc::nvs::EspDefaultNvsPartition;
 use log::info;
 
+// --- LittleFS FFI Definitions ---
+#[repr(C)]
+struct esp_vfs_littlefs_conf_t {
+    base_path: *const core::ffi::c_char,
+    partition_label: *const core::ffi::c_char,
+    // In C, bitfields share a single byte.
+    // Bit 0: format_if_mount_failed
+    // Bit 1: dont_mount
+    // Bit 2: grow_on_mount
+    flags: u8,
+    _padding: [u8; 15], // Pad out to prevent any ABI over-reads
+}
+
+extern "C" {
+    fn esp_vfs_littlefs_register(conf: *const esp_vfs_littlefs_conf_t) -> i32;
+    // Bind to the explicit format function
+    fn esp_littlefs_format(partition_label: *const core::ffi::c_char) -> i32;
+}
+
 fn main() -> anyhow::Result<()> {
     // Required to ensure esp-idf-sys patches link correctly
     esp_idf_svc::sys::link_patches();
@@ -168,6 +191,44 @@ fn main() -> anyhow::Result<()> {
     EspLogger::initialize_default();
 
     info!("Starting ESP32-S3 Application ($PROJECT_NAME)...");
+
+    // Mount the LittleFS partition to the Virtual File System (VFS) on /data
+    unsafe {
+        let conf = esp_vfs_littlefs_conf_t {
+            base_path: b"/data\0".as_ptr() as *const core::ffi::c_char,
+            partition_label: b"storage\0".as_ptr() as *const core::ffi::c_char,
+            // 0b0000_0101 = 5 (Sets format_if_mount_failed AND grow_on_mount to true)
+            flags: 5,
+            _padding: [0; 15],
+        };
+
+        let mut res = esp_vfs_littlefs_register(&conf);
+
+        // If the auto-mount fails due to severe superblock corruption, force a manual format!
+        if res != 0 {
+            warn!(
+                "SYSTEM: LittleFS auto-mount failed (Error Code: {}). Forcing manual wipe...",
+                res
+            );
+            let format_res = esp_littlefs_format(conf.partition_label);
+
+            if format_res == 0 {
+                info!("SYSTEM: Partition wiped successfully. Retrying mount...");
+                res = esp_vfs_littlefs_register(&conf);
+            } else {
+                error!(
+                    "SYSTEM: Failed to format partition (Error Code: {})",
+                    format_res
+                );
+            }
+        }
+
+        if res == 0 {
+            info!("SYSTEM: Mounted LittleFS to /data successfully.");
+        } else {
+            error!("SYSTEM: FATAL - Could not mount or format LittleFS.");
+        }
+    }
 
     // Initialize NVS (Crucial for OTA boot state persistence)
     let _nvs_default_partition = EspDefaultNvsPartition::take()?;
